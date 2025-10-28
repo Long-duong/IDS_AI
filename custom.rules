@@ -1,0 +1,54 @@
+# 1) SQL Injection — hỗ trợ URL-encoded và body
+alert http any any -> any any (
+    msg:"[REALTIME] SQL Injection";
+    flow:to_server,established;
+    http_uri;
+    urldecode;
+    content:"' OR '1'='1";
+    nocase;
+    classtype:web-application-attack;
+    sid:1000001;
+    rev:1;
+)
+
+# Thêm 1 rule dùng pcre để bắt các biến thể (ví dụ id=1' or '1'='1)
+alert http any any -> any any (
+    msg:"[REALTIME] SQL Injection (pcre)";
+    flow:to_server,established;
+    http_uri;
+    pcre:"/(\b(or|and)\b)\s*('?1'?)\s*=\s*('?1'?)/i";
+    nocase;
+    classtype:web-application-attack;
+    sid:10000011;
+    rev:1;
+)
+
+# 2) Large Packet DoS — kiểm tra body length (số byte) thay vì pcre nặng
+alert http any any -> any 80 (
+    msg:"[REALTIME] Large Packet DoS (http body > 1000)";
+    flow:to_server,established;
+    http_client_body;
+    byte_test:4,>,1000,0,relative;  # kiểm tra nếu body > 1000 bytes (tùy cấu trúc)
+    classtype:attempted-dos;
+    sid:1000002;
+    rev:1;
+)
+
+# 3) SSH Brute Force — threshold bằng detection_filter (5 lần trong 60s từ cùng src)
+alert tcp any any -> any 22 (
+    msg:"[REALTIME] SSH Brute Force";
+    flow:to_server,established;
+    detection_filter:track by_src, count 5, seconds 60;
+    classtype:attempted-admin;
+    sid:1000003;
+    rev:1;
+)
+
+# 4) Port Scan — giảm ồn bằng detection_filter (10 hit trong 30s)
+alert tcp any any -> any any (
+    msg:"[REALTIME] Port Scan";
+    detection_filter:track by_src, count 10, seconds 30;
+    classtype:attempted-recon;
+    sid:1000004;
+    rev:1;
+)
